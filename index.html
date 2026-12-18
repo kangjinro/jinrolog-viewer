@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 이 페이지는 아무 데이터도 밖으로 보내지 않는다: 네트워크 연결(connect-src) 금지 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1e3932">
@@ -40,6 +40,8 @@ input { font: inherit; }
 .btn { display: block; width: 100%; border: 0; border-radius: 999px; padding: 13px; font-weight: 700; background: var(--green); color: #fff; font-size: 15px; }
 .btn.light { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.4); margin-top: 10px; }
 .err { color: #ffb4b4; font-size: 13.5px; min-height: 20px; margin: 4px 0 6px; }
+.help { margin-top: 14px; background: rgba(255,255,255,.05); }
+.help .hint { font-size: 12.5px; opacity: .8; margin: 6px 0 0; }
 .lock-foot { margin-top: 22px; font-size: 11.5px; opacity: .45; text-align: center; line-height: 1.6; }
 
 /* 본 화면 */
@@ -148,13 +150,18 @@ main { padding: 12px 12px 40px; max-width: 760px; margin: 0 auto; }
   </div>
 
   <form class="lock-card" id="needPw" hidden autocomplete="off">
-    <p>PC의 진로로그에서 정한 <b>동기화 비밀번호</b>를 넣어 주세요.</p>
+    <p>PC의 진로로그에서 정한 <b>동기화 비밀번호</b>를 넣어 주세요.<br><small style="opacity:.75">이 폰에서는 다음부터 비밀번호 없이 열려요. 새 동기화 파일을 고를 때만 다시 물어요.</small></p>
     <input class="pw" id="pw" type="password" placeholder="동기화 비밀번호" autocomplete="current-password">
     <div class="err" id="err"></div>
     <button class="btn" type="submit" id="openBtn">열기</button>
     <button class="btn light" type="button" id="pickBtn2">새 동기화 파일 고르기</button>
   </form>
 
+  <div class="lock-card help" id="homeHelp">
+    <p><b>📲 홈 화면에 바로가기 만들기</b></p>
+    <p class="hint"><b>안드로이드(크롬)</b>: 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b> → <b>바로가기 만들기</b>(또는 설치)</p>
+    <p class="hint"><b>아이폰(사파리)</b>: 아래 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b><br>아이폰은 홈 화면 아이콘으로 연 뒤에 파일을 한 번 더 골라야 해요.</p>
+  </div>
   <div class="lock-foot">내용은 이 폰에서만 풀어서 보여 줘요. 어디로도 보내지 않아요.<br>Made by Kang Jinro</div>
   <input type="file" id="file" hidden>
 </section>
@@ -183,7 +190,6 @@ main { padding: 12px 12px 40px; max-width: 760px; margin: 0 auto; }
 // ─────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const AUTO_LOCK_MS = 3 * 60 * 1000;
 
 // ---------- 보관 (IndexedDB) ----------
 const DB = { name: 'jinrolog-viewer', store: 'kv' };
@@ -201,24 +207,35 @@ async function kvDel(k) { const d = await idb(); return new Promise((res) => { c
 
 // ---------- 복호화 (PC 앱과 같은 방식: PBKDF2-SHA256 → AES-256-GCM) ----------
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-async function decrypt(text, password) {
+// 비밀번호로 열쇠(꺼낼 수 없는 CryptoKey)를 만든다. 이 열쇠만 폰에 기억해 두면 다음부터 비밀번호 없이 열린다.
+async function keyFor(text, password) {
   const f = JSON.parse(text);
   if (f.app !== 'JinroLog') throw new Error('진로로그 동기화 파일이 아니에요.');
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(f.salt), iterations: f.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(f.salt), iterations: f.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+}
+async function decryptWith(text, key) {
+  const f = JSON.parse(text);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(f.iv) }, key, unb64(f.data));
   return JSON.parse(new TextDecoder().decode(plain));
+}
+const saltOf = (text) => { try { return JSON.parse(text).salt; } catch { return ''; } };
+// 기억해 둔 열쇠로 열어 보기 (같은 동기화 파일일 때만 맞음)
+async function tryRemembered() {
+  const [file, saved] = await Promise.all([kvGet('file'), kvGet('key')]);
+  if (!file || !saved || saved.salt !== saltOf(file)) return false;
+  try { data = await decryptWith(file, saved.key); return true; } catch { await kvDel('key'); return false; }
 }
 
 // ---------- 상태 ----------
 let data = null;        // 풀린 내용 (잠그면 지움)
 let pageId = localStorage.getItem('jl-page') || '';
-let hiddenAt = 0;
 const ui = {};          // 페이지별 화면 상태 (달, 고른 날 등)
 
 // ---------- 잠금 화면 ----------
 async function showLock() {
   data = null;
+  if (await tryRemembered()) { openApp(); return; }
   $('view').innerHTML = '';
   $('app').hidden = true; $('drawer').hidden = true; $('lock').hidden = false;
   const has = await kvGet('file');
@@ -238,8 +255,9 @@ $('file').onchange = async (e) => {
     if (j.app !== 'JinroLog' || !j.data) throw 0;
   } catch { alert('진로로그 동기화 파일(.jlog)이 아니에요. 진로로그 동기화 폴더의 파일을 골라 주세요.'); return; }
   await kvSet('file', text);
-  await showLock();
-  $('pw').focus();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  await showLock();   // 기억한 열쇠가 안 맞는 새 파일이면 비밀번호를 묻는다
+  if (!$('needPw').hidden) $('pw').focus();
 };
 $('needPw').onsubmit = async (e) => {
   e.preventDefault();
@@ -247,20 +265,24 @@ $('needPw').onsubmit = async (e) => {
   if (!pw) return;
   $('openBtn').disabled = true; $('openBtn').textContent = '여는 중…';
   try {
-    data = await decrypt(await kvGet('file'), pw);
+    const file = await kvGet('file');
+    const key = await keyFor(file, pw);
+    data = await decryptWith(file, key);
     $('pw').value = '';
+    try { await kvSet('key', { salt: saltOf(file), key }); } catch { /* 기억 못 하는 브라우저면 다음에 다시 물음 */ }
     openApp();
   } catch (err) {
     $('err').textContent = err && err.message && err.message.includes('진로로그') ? err.message : '비밀번호가 맞지 않아요.';
   }
   $('openBtn').disabled = false; $('openBtn').textContent = '열기';
 };
-$('lockBtn').onclick = showLock;
-// 다른 앱에 다녀오고 3분이 지나면 잠금
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) hiddenAt = Date.now();
-  else if (data && hiddenAt && Date.now() - hiddenAt > AUTO_LOCK_MS) showLock();
-});
+// 잠그기: 기억한 열쇠를 지우므로 다음엔 비밀번호가 필요
+async function lockNow() {
+  if (!confirm('잠글까요?\n다음에 열 때는 동기화 비밀번호를 다시 넣어야 해요.')) return;
+  await kvDel('key');
+  showLock();
+}
+$('lockBtn').onclick = lockNow;
 
 // ---------- 본 화면 ----------
 function openApp() {
@@ -279,14 +301,14 @@ function drawer() {
     <div class="d-sp"></div>
     <div class="d-when">마지막 동기화<br><b>${esc(fmtAt(data.at))}</b></div>
     <button class="d-item" id="dNew">📥 새 동기화 파일 고르기</button>
-    <button class="d-item" id="dLock">🔒 잠그기</button>
+    <button class="d-item" id="dLock">🔒 잠그기 (다음엔 비밀번호)</button>
     <button class="d-item" id="dForget">🗑 이 폰에서 지우기</button>`;
   $('drawerIn').querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { pageId = b.dataset.id; localStorage.setItem('jl-page', pageId); $('drawer').hidden = true; render(); scrollTo(0, 0); }));
   $('dNew').onclick = () => { $('drawer').hidden = true; $('file').click(); };
-  $('dLock').onclick = showLock;
+  $('dLock').onclick = lockNow;
   $('dForget').onclick = async () => {
     if (!confirm('이 폰에 보관한 동기화 파일을 지울까요?\n(PC와 구글 드라이브의 자료는 그대로예요)')) return;
-    await kvDel('file'); localStorage.removeItem('jl-page'); showLock();
+    await kvDel('file'); await kvDel('key'); localStorage.removeItem('jl-page'); showLock();
   };
 }
 $('menuBtn').onclick = () => { drawer(); $('drawer').hidden = false; };
@@ -484,6 +506,10 @@ function viewBookmark(p, v) {
     : '<div class="empty">즐겨찾기가 없어요.</div>';
 }
 
+// 홈 화면 앱(설치)용: 화면 파일만 저장해 두는 서비스 워커 (자료는 다루지 않음)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// 홈 화면 앱으로 연 경우 안내 숨김
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('homeHelp').hidden = true;
 showLock();
 </script>
 </body>

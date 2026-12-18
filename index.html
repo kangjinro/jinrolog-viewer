@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 이 페이지는 아무 데이터도 밖으로 보내지 않는다: 네트워크 연결(connect-src) 금지 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1e3932">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="진로로그">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>진로로그 보기</title>
+<style>
+:root {
+  --green: #00754a; --green-deep: #006241; --house: #1e3932; --mint: #d4e9e2; --mint-2: #e9f3ef;
+  --cream: #f2f0eb; --gold: #cba258; --ink: #1f2420; --muted: rgba(0,0,0,.55); --line: #e4e1da; --danger: #c8102e;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(30,57,50,.07);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--cream); color: var(--ink); font-family: Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; font-size: 15px; }
+button { font: inherit; cursor: pointer; color: inherit; }
+input { font: inherit; }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+
+/* 잠금 화면 */
+#lock { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 22px; background: var(--house); color: #fff; }
+.logo { width: 64px; height: 64px; border-radius: 18px; background: #fff; display: grid; place-items: center; margin-bottom: 14px; }
+.brand { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+.brand-sub { font-size: 12px; opacity: .6; letter-spacing: 1px; margin-bottom: 26px; }
+.lock-card { width: 100%; max-width: 360px; background: rgba(255,255,255,.08); border-radius: 18px; padding: 20px; }
+.lock-card p { margin: 0 0 12px; line-height: 1.6; font-size: 14px; opacity: .9; }
+.lock-card ol { margin: 0 0 14px; padding-left: 20px; line-height: 1.7; font-size: 13.5px; opacity: .9; }
+.pw { width: 100%; border: 0; border-radius: 12px; padding: 14px 14px; font-size: 16px; margin-bottom: 10px; outline: none; }
+.btn { display: block; width: 100%; border: 0; border-radius: 999px; padding: 13px; font-weight: 700; background: var(--green); color: #fff; font-size: 15px; }
+.btn.light { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.4); margin-top: 10px; }
+.err { color: #ffb4b4; font-size: 13.5px; min-height: 20px; margin: 4px 0 6px; }
+.lock-foot { margin-top: 22px; font-size: 11.5px; opacity: .45; text-align: center; line-height: 1.6; }
+
+/* 본 화면 */
+.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); background: var(--house); color: #fff; }
+.top h1 { flex: 1; margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 38px; height: 38px; border-radius: 10px; font-size: 18px; }
+#drawer { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.35); }
+.drawer-in { width: 82%; max-width: 320px; height: 100%; background: var(--house); color: #fff; padding: 18px 12px; padding-top: max(18px, env(safe-area-inset-top)); overflow-y: auto; display: flex; flex-direction: column; }
+.d-label { font-size: 11.5px; opacity: .55; margin: 14px 10px 6px; }
+.d-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: transparent; color: #fff; padding: 11px 10px; border-radius: 10px; font-size: 15px; }
+.d-item.on { background: rgba(255,255,255,.14); font-weight: 700; }
+.d-sp { flex: 1; }
+.d-when { font-size: 12px; opacity: .6; margin: 10px; line-height: 1.5; }
+main { padding: 12px 12px 40px; max-width: 760px; margin: 0 auto; }
+
+/* 달력 */
+.cal { background: #fff; border-radius: 16px; box-shadow: var(--shadow); padding: 10px 8px 8px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px; }
+.cal-head b { font-size: 16px; }
+.nav { display: flex; gap: 6px; }
+.nav button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; min-width: 34px; height: 32px; padding: 0 10px; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.wd { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 4px 0; }
+.wd.sat, .dn.sat { color: #337ea9; } .wd.sun, .dn.sun { color: #d44c47; }
+.day { border: 0; background: transparent; padding: 4px 0 6px; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; border-radius: 10px; }
+.day.out { opacity: .35; }
+.day.sel { background: var(--mint); }
+.dn { font-size: 13.5px; font-weight: 600; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; }
+.day.today .dn { background: var(--green); color: #fff; }
+.dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 34px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.dot.parent { background: var(--gold); } .dot.done { opacity: .35; } .dot.noshow { background: #d44c47; opacity: .6; }
+.seg { display: inline-flex; background: #e8e5de; border-radius: 999px; padding: 3px; margin: 14px 0 8px; }
+.seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 13px; color: var(--muted); }
+.seg button.on { background: var(--house); color: #fff; }
+.seg small { opacity: .7; margin-left: 2px; }
+.date-h { font-weight: 800; color: var(--house); margin: 14px 4px 6px; font-size: 14px; }
+.ev { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 11px 12px; margin-bottom: 8px; border-left: 5px solid var(--green); }
+.ev.parent { border-left-color: var(--gold); }
+.ev.done { opacity: .5; }
+.ev.noshow { background: #fdf1f0; border-left-color: #d44c47; }
+.ev-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ev-t { font-weight: 700; }
+.tag { font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: #eee; }
+.tag.ok { background: #e7e4dd; } .tag.ns { background: #fbe7e6; color: #9b3b36; }
+.ev-note { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.empty { text-align: center; color: var(--muted); padding: 26px 10px; font-size: 14px; }
+.c-green { border-left-color: var(--green); } .c-yellow { border-left-color: #e0b52f; } .c-orange { border-left-color: #e8822a; }
+.c-purple { border-left-color: #9065b0; } .c-sky { border-left-color: #4a9bd1; } .c-gray { border-left-color: #9a978f; }
+.dot.c-yellow { background: #e0b52f; } .dot.c-orange { background: #e8822a; } .dot.c-purple { background: #9065b0; } .dot.c-sky { background: #4a9bd1; } .dot.c-gray { background: #9a978f; }
+
+/* 메모 */
+.search { width: 100%; border: 1.5px solid var(--line); border-radius: 999px; padding: 10px 16px; outline: none; background: #fff; }
+.memo { position: relative; border-radius: 6px 6px 6px 0; padding: 14px 14px 12px 14px; margin: 12px 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 20px 100%, 0 calc(100% - 20px)); }
+.memo-wrap { filter: drop-shadow(0 1px 1.2px rgba(0,0,0,.16)); }
+.memo::after { content: ''; position: absolute; left: 0; bottom: 0; width: 20px; height: 20px; background: linear-gradient(to top right, transparent 50%, rgba(0,0,0,.14) 50%); }
+.memo h3 { margin: 0 0 6px; font-size: 16px; color: var(--house); }
+.memo .foot { font-size: 11.5px; color: var(--muted); margin-top: 8px; padding-left: 12px; }
+.clamp { max-height: 9.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+
+/* 글 */
+.sheet { background: #fff; border-radius: 16px; box-shadow: var(--shadow); padding: 16px 16px 20px; }
+.col-h { font-size: 12px; color: var(--muted); font-weight: 700; margin: 18px 0 6px; }
+.prose { line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
+.prose h1 { font-size: 22px; margin: 14px 0 8px; } .prose h2 { font-size: 19px; margin: 12px 0 6px; } .prose h3 { font-size: 16.5px; margin: 10px 0 4px; }
+.prose p { margin: 4px 0; }
+.prose a { color: var(--green); text-decoration: underline; }
+.prose table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; margin: 8px 0; }
+.prose td, .prose th { border: 1px solid #cfccc4; padding: 4px 8px; vertical-align: top; }
+.prose td p, .prose th p { margin: 0; }
+.prose details { margin: 4px 0; }
+.prose summary { font-weight: 700; cursor: pointer; padding: 2px 0; }
+.prose details > div { padding-left: 18px; }
+.prose hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+.prose mark { border-radius: 3px; padding: 0 2px; }
+.sync-img { color: var(--muted); font-size: 12.5px; }
+
+/* 즐겨찾기 */
+.bm details { background: #fff; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 8px; }
+.bm details details { box-shadow: none; border-top: 1px solid var(--line); border-radius: 0; margin: 0; }
+.bm summary { padding: 12px 14px; font-weight: 700; list-style: none; display: flex; gap: 8px; align-items: center; }
+.bm summary::-webkit-details-marker { display: none; }
+.bm summary::before { content: '📁'; } .bm details[open] > summary::before { content: '📂'; }
+.bm .cnt { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 600; }
+.bm .inner { padding: 0 8px 8px 18px; }
+.bm a { display: flex; flex-direction: column; padding: 9px 8px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.bm a:active { background: var(--mint-2); }
+.bm a span { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- 잠금 화면 -->
+<section id="lock">
+  <div class="logo"><svg viewBox="0 0 32 32" width="40" height="40"><rect x="8.5" y="10" width="15" height="13" rx="2.5" fill="none" stroke="#00754A" stroke-width="2"/><path d="M8.5 14h15" stroke="#00754A" stroke-width="2"/><path d="M12 8.5v3M20 8.5v3" stroke="#00754A" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="18.5" r="1.8" fill="#00754A"/></svg></div>
+  <div class="brand">진로로그</div>
+  <div class="brand-sub">JinroLog · 보기 전용</div>
+
+  <div class="lock-card" id="needFile" hidden>
+    <p><b>동기화 파일</b>을 골라 주세요.</p>
+    <ol>
+      <li>아래 버튼을 누르고 <b>Google Drive</b>(또는 드라이브)를 고르세요.</li>
+      <li><b>진로로그 동기화</b> 폴더의 <b>진로로그_동기화.jlog</b>를 누르세요.</li>
+    </ol>
+    <button class="btn" id="pickBtn">동기화 파일 고르기</button>
+  </div>
+
+  <form class="lock-card" id="needPw" hidden autocomplete="off">
+    <p>PC의 진로로그에서 정한 <b>동기화 비밀번호</b>를 넣어 주세요.</p>
+    <input class="pw" id="pw" type="password" placeholder="동기화 비밀번호" autocomplete="current-password">
+    <div class="err" id="err"></div>
+    <button class="btn" type="submit" id="openBtn">열기</button>
+    <button class="btn light" type="button" id="pickBtn2">새 동기화 파일 고르기</button>
+  </form>
+
+  <div class="lock-foot">내용은 이 폰에서만 풀어서 보여 줘요. 어디로도 보내지 않아요.<br>Made by Kang Jinro</div>
+  <input type="file" id="file" hidden>
+</section>
+
+<!-- 본 화면 -->
+<section id="app" hidden>
+  <header class="top">
+    <button class="icon-btn" id="menuBtn" aria-label="메뉴">☰</button>
+    <h1 id="title">진로로그</h1>
+    <button class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">🔒</button>
+  </header>
+  <main id="view"></main>
+</section>
+
+<div id="drawer" hidden>
+  <div class="drawer-in" id="drawerIn"></div>
+</div>
+
+<script>
+'use strict';
+// ─────────────────────────────────────────────
+// 진로로그 폰 보기 (보기 전용)
+// - 동기화 파일(.jlog)은 이 폰 브라우저 안(IndexedDB)에 암호화된 그대로만 보관
+// - 비밀번호로 이 폰에서만 풀고, 잠그면 풀린 내용은 지움
+// - 네트워크로 아무것도 보내지 않음 (CSP connect-src 'none')
+// ─────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const AUTO_LOCK_MS = 3 * 60 * 1000;
+
+// ---------- 보관 (IndexedDB) ----------
+const DB = { name: 'jinrolog-viewer', store: 'kv' };
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB.name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(DB.store);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function kvGet(k) { const d = await idb(); return new Promise((res) => { const q = d.transaction(DB.store).objectStore(DB.store).get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); }
+async function kvSet(k, v) { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction(DB.store, 'readwrite'); t.objectStore(DB.store).put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function kvDel(k) { const d = await idb(); return new Promise((res) => { const t = d.transaction(DB.store, 'readwrite'); t.objectStore(DB.store).delete(k); t.oncomplete = res; }); }
+
+// ---------- 복호화 (PC 앱과 같은 방식: PBKDF2-SHA256 → AES-256-GCM) ----------
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function decrypt(text, password) {
+  const f = JSON.parse(text);
+  if (f.app !== 'JinroLog') throw new Error('진로로그 동기화 파일이 아니에요.');
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(f.salt), iterations: f.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(f.iv) }, key, unb64(f.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+// ---------- 상태 ----------
+let data = null;        // 풀린 내용 (잠그면 지움)
+let pageId = localStorage.getItem('jl-page') || '';
+let hiddenAt = 0;
+const ui = {};          // 페이지별 화면 상태 (달, 고른 날 등)
+
+// ---------- 잠금 화면 ----------
+async function showLock() {
+  data = null;
+  $('view').innerHTML = '';
+  $('app').hidden = true; $('drawer').hidden = true; $('lock').hidden = false;
+  const has = await kvGet('file');
+  $('needFile').hidden = !!has;
+  $('needPw').hidden = !has;
+  $('err').textContent = '';
+  $('pw').value = '';
+}
+$('pickBtn').onclick = $('pickBtn2').onclick = () => $('file').click();
+$('file').onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  const text = await f.text();
+  try {
+    const j = JSON.parse(text);
+    if (j.app !== 'JinroLog' || !j.data) throw 0;
+  } catch { alert('진로로그 동기화 파일(.jlog)이 아니에요. 진로로그 동기화 폴더의 파일을 골라 주세요.'); return; }
+  await kvSet('file', text);
+  await showLock();
+  $('pw').focus();
+};
+$('needPw').onsubmit = async (e) => {
+  e.preventDefault();
+  const pw = $('pw').value;
+  if (!pw) return;
+  $('openBtn').disabled = true; $('openBtn').textContent = '여는 중…';
+  try {
+    data = await decrypt(await kvGet('file'), pw);
+    $('pw').value = '';
+    openApp();
+  } catch (err) {
+    $('err').textContent = err && err.message && err.message.includes('진로로그') ? err.message : '비밀번호가 맞지 않아요.';
+  }
+  $('openBtn').disabled = false; $('openBtn').textContent = '열기';
+};
+$('lockBtn').onclick = showLock;
+// 다른 앱에 다녀오고 3분이 지나면 잠금
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (data && hiddenAt && Date.now() - hiddenAt > AUTO_LOCK_MS) showLock();
+});
+
+// ---------- 본 화면 ----------
+function openApp() {
+  $('lock').hidden = true; $('app').hidden = false;
+  if (!data.pages.some((p) => p.id === pageId)) pageId = data.pages[0]?.id || '';
+  render();
+}
+const fmtAt = (iso) => { const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const GROUP = { counsel: 'cal', task: 'cal', memo: 'page', post: 'page', bookmark: 'page' };
+
+function drawer() {
+  const item = (p) => `<button class="d-item ${p.id === pageId ? 'on' : ''}" data-id="${esc(p.id)}"><span>${esc(p.icon)}</span><span class="d-sp">${esc(p.title)}</span></button>`;
+  $('drawerIn').innerHTML = `
+    <div class="d-label">상담 및 업무일정</div>${data.pages.filter((p) => GROUP[p.type] === 'cal').map(item).join('')}
+    <div class="d-label">페이지</div>${data.pages.filter((p) => GROUP[p.type] === 'page').map(item).join('')}
+    <div class="d-sp"></div>
+    <div class="d-when">마지막 동기화<br><b>${esc(fmtAt(data.at))}</b></div>
+    <button class="d-item" id="dNew">📥 새 동기화 파일 고르기</button>
+    <button class="d-item" id="dLock">🔒 잠그기</button>
+    <button class="d-item" id="dForget">🗑 이 폰에서 지우기</button>`;
+  $('drawerIn').querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { pageId = b.dataset.id; localStorage.setItem('jl-page', pageId); $('drawer').hidden = true; render(); scrollTo(0, 0); }));
+  $('dNew').onclick = () => { $('drawer').hidden = true; $('file').click(); };
+  $('dLock').onclick = showLock;
+  $('dForget').onclick = async () => {
+    if (!confirm('이 폰에 보관한 동기화 파일을 지울까요?\n(PC와 구글 드라이브의 자료는 그대로예요)')) return;
+    await kvDel('file'); localStorage.removeItem('jl-page'); showLock();
+  };
+}
+$('menuBtn').onclick = () => { drawer(); $('drawer').hidden = false; };
+$('drawer').onclick = (e) => { if (e.target.id === 'drawer') $('drawer').hidden = true; };
+
+function render() {
+  const p = data.pages.find((x) => x.id === pageId);
+  $('title').textContent = p ? `${p.icon} ${p.title}` : '진로로그';
+  const v = $('view');
+  if (!p) { v.innerHTML = '<div class="empty">동기화된 페이지가 없어요.</div>'; return; }
+  ({ counsel: viewCalendar, task: viewCalendar, memo: viewMemo, post: viewPost, bookmark: viewBookmark }[p.type] || viewPost)(p, v);
+}
+
+// ---------- 안전한 HTML (내 자료라도 스크립트·이벤트는 지움) ----------
+const OK_TAGS = new Set('P H1 H2 H3 H4 UL OL LI B STRONG I EM U S STRIKE A SPAN MARK TABLE THEAD TBODY TR TD TH COLGROUP COL HR BR DIV BLOCKQUOTE CODE PRE DETAILS SUMMARY'.split(' '));
+function clean(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html || ''}</div>`, 'text/html');
+  const root = doc.body.firstChild;
+  // 토글 → 접었다 펴는 상자
+  root.querySelectorAll('div[data-toggle]').forEach((t) => {
+    const d = doc.createElement('details');
+    if (t.getAttribute('data-open') !== 'false') d.open = true;
+    const s = doc.createElement('summary');
+    const title = t.querySelector(':scope > [data-toggle-title]');
+    const body = t.querySelector(':scope > [data-toggle-body]');
+    s.innerHTML = title ? title.innerHTML : '토글';
+    d.appendChild(s);
+    const b = doc.createElement('div');
+    if (body) b.innerHTML = body.innerHTML;
+    d.appendChild(b);
+    t.replaceWith(d);
+  });
+  root.querySelectorAll('script,style,iframe,object,embed,template,noscript,svg,math,link,meta,form,input,textarea,select,button').forEach((x) => x.remove());
+  const walk = (el) => {
+    for (const c of [...el.children]) {
+      if (!OK_TAGS.has(c.tagName)) { c.replaceWith(...[...c.childNodes]); continue; }
+      for (const a of [...c.attributes]) {
+        const n = a.name.toLowerCase();
+        if (n === 'href' && c.tagName === 'A' && /^(https?:|mailto:)/i.test(a.value)) continue;
+        if ((n === 'colspan' || n === 'rowspan') && /^\d+$/.test(a.value)) continue;
+        if (n === 'class' && a.value === 'sync-img') continue;
+        if (n === 'open' && c.tagName === 'DETAILS') continue;
+        if (n === 'style') {
+          const keep = a.value.split(';').map((x) => x.trim()).filter((x) => /^(color|background-color|text-align)\s*:\s*[#a-z0-9(),.\s%-]+$/i.test(x));
+          if (keep.length) { c.setAttribute('style', keep.join(';')); continue; }
+        }
+        if (n === 'data-color' && c.tagName === 'MARK') { c.style.backgroundColor = a.value; }
+        c.removeAttribute(a.name);
+      }
+      if (c.tagName === 'A') { c.setAttribute('target', '_blank'); c.setAttribute('rel', 'noopener noreferrer'); }
+      walk(c);
+    }
+  };
+  // 반복해서 걸러 낸다 (풀어낸 자식도 검사)
+  walk(root); walk(root);
+  return root.innerHTML;
+}
+
+// ---------- 달력 (상담·업무) ----------
+const PERIODS = ['0교시', '1교시', '2교시', '3교시', '4교시', '점심', '5교시', '6교시', '7교시', '8교시'];
+const COLOR_KEY = { 연녹색: 'green', 노랑: 'yellow', 주황: 'orange', 보라: 'purple', 하늘: 'sky', 회색: 'gray' };
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseD = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const koDay = (s) => { const d = parseD(s); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`; };
+const pOrder = (t) => { const i = PERIODS.indexOf(t); return i < 0 ? 99 : i; };
+
+function eventsOf(p) {
+  if (p.type === 'counsel') {
+    return p.rows.map((r) => ({ id: r.아이디, start: r.상담일자, end: r.상담일자, order: pOrder(r.시간), r,
+      cls: `${r.구분 === '학부모' ? 'parent' : ''} ${r.완료 === 'O' ? 'done' : ''} ${r.노쇼 === 'O' ? 'noshow' : ''}` }));
+  }
+  return p.rows.map((r) => ({ id: r.아이디, start: r.시작일, end: r.종료일 || r.시작일, order: 0, r,
+    cls: `c-${COLOR_KEY[r.색] || 'green'} ${r.완료 === 'O' ? 'done' : ''}` }));
+}
+const onDay = (e, ds) => e.start && e.start <= ds && (e.end || e.start) >= ds;
+
+function viewCalendar(p, v) {
+  const st = ui[p.id] || (ui[p.id] = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), sel: ymd(new Date()), mode: 'day', open: {} });
+  const evs = eventsOf(p);
+  const m = st.month;
+  const first = new Date(m.getFullYear(), m.getMonth(), 1);
+  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  const last = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+  const today = ymd(new Date());
+  let cells = '';
+  for (let d = new Date(start); d <= last || d.getDay() !== 1; d.setDate(d.getDate() + 1)) {
+    const ds = ymd(d);
+    const list = evs.filter((e) => onDay(e, ds));
+    const wd = (d.getDay() + 6) % 7;
+    cells += `<button class="day ${d.getMonth() !== m.getMonth() ? 'out' : ''} ${ds === st.sel ? 'sel' : ''} ${ds === today ? 'today' : ''}" data-d="${ds}">
+      <span class="dn ${wd === 5 ? 'sat' : wd === 6 ? 'sun' : ''}">${d.getDate()}</span>
+      <span class="dots">${list.slice(0, 6).map((e) => `<i class="dot ${e.cls}"></i>`).join('')}</span></button>`;
+  }
+  const ym = `${m.getFullYear()}-${pad(m.getMonth() + 1)}`;
+  const monthDays = [...new Set(evs.flatMap((e) => {
+    const out = []; for (let d = parseD(e.start); ymd(d) <= (e.end || e.start); d.setDate(d.getDate() + 1)) if (ymd(d).startsWith(ym)) out.push(ymd(d)); return out;
+  }))].sort();
+  const dayList = (ds) => evs.filter((e) => onDay(e, ds)).sort((a, b) => a.order - b.order).map((e) => card(p, e, st)).join('');
+  const body = st.mode === 'day'
+    ? `<div class="date-h">${koDay(st.sel)}</div>${dayList(st.sel) || '<div class="empty">일정이 없어요.</div>'}`
+    : (monthDays.map((ds) => `<div class="date-h">${koDay(ds)}</div>${dayList(ds)}`).join('') || '<div class="empty">이번 달 일정이 없어요.</div>');
+
+  v.innerHTML = `
+    <div class="cal">
+      <div class="cal-head"><b>${m.getFullYear()}년 ${m.getMonth() + 1}월</b>
+        <div class="nav"><button data-nav="-1">‹</button><button data-nav="0">오늘</button><button data-nav="1">›</button></div></div>
+      <div class="grid">${'월화수목금토일'.split('').map((w, i) => `<div class="wd ${i === 5 ? 'sat' : i === 6 ? 'sun' : ''}">${w}</div>`).join('')}${cells}</div>
+    </div>
+    <div class="seg"><button data-mode="day" class="${st.mode === 'day' ? 'on' : ''}">고른 날</button><button data-mode="month" class="${st.mode === 'month' ? 'on' : ''}">이번 달 전체</button></div>
+    ${body}`;
+  v.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { st.sel = b.dataset.d; st.mode = 'day'; const d = parseD(st.sel); if (d.getMonth() !== m.getMonth()) st.month = new Date(d.getFullYear(), d.getMonth(), 1); render(); }));
+  v.querySelectorAll('[data-nav]').forEach((b) => (b.onclick = () => {
+    const n = +b.dataset.nav;
+    if (n === 0) { st.month = new Date(new Date().getFullYear(), new Date().getMonth(), 1); st.sel = today; }
+    else st.month = new Date(m.getFullYear(), m.getMonth() + n, 1);
+    render();
+  }));
+  v.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { st.mode = b.dataset.mode; render(); }));
+  v.querySelectorAll('[data-ev]').forEach((b) => (b.onclick = () => { st.open[b.dataset.ev] = !st.open[b.dataset.ev]; render(); }));
+}
+
+function card(p, e, st) {
+  const r = e.r;
+  if (p.type === 'counsel') {
+    return `<div class="ev ${e.cls}"><div class="ev-top"><span class="ev-t">${esc(r.시간)} ${esc(r.구분)}</span>
+      <span class="muted small">${r.학년 ? esc(r.학년) + '학년 ' + esc(r.반) + '반' : ''}</span>
+      ${r.완료 === 'O' ? '<span class="tag ok">상담 완료</span>' : ''}${r.노쇼 === 'O' ? '<span class="tag ns">NoShow</span>' : ''}</div></div>`;
+  }
+  const note = (p.notes || {})[r.아이디] || '';
+  const hasNote = note.replace(/<p><\/p>/g, '').trim();
+  const period = r.종료일 && r.종료일 !== r.시작일 ? `${koDay(r.시작일)} ~ ${koDay(r.종료일)}` : '';
+  return `<div class="ev ${e.cls}" ${hasNote ? `data-ev="${esc(r.아이디)}"` : ''}>
+    <div class="ev-top"><span class="ev-t">${r.완료 === 'O' ? '☑' : '☐'} ${esc(r.업무명 || '(제목 없음)')}</span>${hasNote ? `<span class="muted small">${st.open[r.아이디] ? '접기 ▴' : '메모 ▾'}</span>` : ''}</div>
+    ${period ? `<div class="muted small">${period}</div>` : ''}
+    ${hasNote && st.open[r.아이디] ? `<div class="ev-note prose">${clean(note)}</div>` : ''}</div>`;
+}
+
+// ---------- 메모 ----------
+function viewMemo(p, v) {
+  const st = ui[p.id] || (ui[p.id] = { filter: '전체', q: '', open: {} });
+  const rows = p.rows.slice().sort((a, b) => (b.수정일시 || '').localeCompare(a.수정일시 || ''));
+  const cnt = (c) => (c === '전체' ? rows.length : rows.filter((m) => m.분류 === c).length);
+  const draw = () => {
+    const q = st.q.trim().toLowerCase();
+    const list = rows.filter((m) => st.filter === '전체' || m.분류 === st.filter).filter((m) => !q || `${m.제목} ${m.내용}`.toLowerCase().includes(q));
+    $('memoList').innerHTML = list.map((m) => {
+      const html = clean((p.notes || {})[m.아이디] || '') || `<p>${esc(m.내용 || '')}</p>`;
+      return `<div class="memo-wrap"><div class="memo" style="background:${/^#[0-9a-f]{3,8}$/i.test(m.색) ? m.색 : '#FFF3C9'}" data-m="${esc(m.아이디)}">
+        <h3>${esc(m.제목 || '(제목 없음)')}</h3>
+        <div class="prose ${st.open[m.아이디] ? '' : 'clamp'}">${html}</div>
+        <div class="foot">${m.분류 ? esc(m.분류) + ' · ' : ''}${esc((m.수정일시 || '').slice(5, 16))}</div></div></div>`;
+    }).join('') || '<div class="empty">메모가 없어요.</div>';
+    $('memoList').querySelectorAll('[data-m]').forEach((el) => (el.onclick = (e) => { if (e.target.closest('a')) return; st.open[el.dataset.m] = !st.open[el.dataset.m]; draw(); }));
+  };
+  v.innerHTML = `<input class="search" id="memoQ" placeholder="🔍 메모 검색" value="${esc(st.q)}">
+    <div class="seg">${['전체', '업무', '개인'].map((c) => `<button data-f="${c}" class="${st.filter === c ? 'on' : ''}">${c} <small>${cnt(c)}</small></button>`).join('')}</div>
+    <div id="memoList"></div>`;
+  $('memoQ').oninput = (e) => { st.q = e.target.value; draw(); };
+  v.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { st.filter = b.dataset.f; render(); }));
+  draw();
+}
+
+// ---------- 글 ----------
+function viewPost(p, v) {
+  const cols = (p.cols && p.cols.length ? p.cols : [p.html || '']).filter((h, i) => i === 0 || h.replace(/<p><\/p>/g, '').trim());
+  v.innerHTML = `<div class="sheet">${cols.map((h, i) => `${cols.length > 1 ? `<div class="col-h">${i + 1}단</div>` : ''}<div class="prose">${clean(h) || '<div class="empty">내용이 없어요.</div>'}</div>`).join('')}</div>`;
+}
+
+// ---------- 즐겨찾기 ----------
+function viewBookmark(p, v) {
+  const doc = new DOMParser().parseFromString(p.html || '', 'text/html');
+  const walk = (dl) => [...dl.querySelectorAll(':scope > dt, :scope > p > dt')].map((dt) => {
+    const h3 = dt.querySelector(':scope > h3');
+    const a = dt.querySelector(':scope > a');
+    if (h3) {
+      let sub = dt.querySelector(':scope > dl');
+      if (!sub && dt.nextElementSibling && dt.nextElementSibling.tagName === 'DL') sub = dt.nextElementSibling;
+      return { folder: true, title: h3.textContent.trim(), toolbar: h3.getAttribute('personal_toolbar_folder') === 'true', children: sub ? walk(sub) : [] };
+    }
+    return a ? { title: a.textContent.trim(), url: a.getAttribute('href') || '' } : null;
+  }).filter(Boolean);
+  const top = doc.querySelector('dl');
+  let items = top ? walk(top) : [];
+  if (items.length === 1 && items[0].folder && items[0].toolbar) items = items[0].children;
+  const count = (n) => (n.folder ? n.children.reduce((s, c) => s + count(c), 0) : 1);
+  const host = (u) => { try { return new URL(u).host; } catch { return u; } };
+  const draw = (list) => list.map((n) => n.folder
+    ? `<details><summary>${esc(n.title)}<span class="cnt">${count(n)}</span></summary><div class="inner">${draw(n.children)}</div></details>`
+    : (/^https?:/i.test(n.url) ? `<a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.title || n.url)}<span>${esc(host(n.url))}</span></a>` : '')).join('');
+  const loose = items.filter((n) => !n.folder);
+  const folders = items.filter((n) => n.folder);
+  v.innerHTML = items.length
+    ? `<div class="bm">${draw(folders)}${loose.length ? `<details open><summary>기타<span class="cnt">${loose.length}</span></summary><div class="inner">${draw(loose)}</div></details>` : ''}</div>`
+    : '<div class="empty">즐겨찾기가 없어요.</div>';
+}
+
+showLock();
+</script>
+</body>
+</html>

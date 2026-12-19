@@ -48,6 +48,7 @@ input { font: inherit; }
 .top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); background: var(--house); color: #fff; }
 .top h1 { flex: 1; margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icon-btn { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 38px; height: 38px; border-radius: 10px; font-size: 18px; }
+a.page-link { display: inline-block; text-decoration: none; color: inherit; font-weight: 600; padding: 3px 10px; border-radius: 8px; background: #e9f3ef; border: 1px solid #d4e9e2; }
 #drawer { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.35); }
 .drawer-in { width: 82%; max-width: 320px; height: 100%; background: var(--house); color: #fff; padding: 18px 12px; padding-top: max(18px, env(safe-area-inset-top)); overflow-y: auto; display: flex; flex-direction: column; }
 .d-label { font-size: 11.5px; opacity: .55; margin: 14px 10px 6px; }
@@ -294,10 +295,14 @@ const fmtAt = (iso) => { const d = new Date(iso); const p = (n) => String(n).pad
 const GROUP = { counsel: 'cal', task: 'cal', memo: 'page', post: 'page', bookmark: 'page' };
 
 function drawer() {
-  const item = (p) => `<button class="d-item ${p.id === pageId ? 'on' : ''}" data-id="${esc(p.id)}"><span>${esc(p.icon)}</span><span class="d-sp">${esc(p.title)}</span></button>`;
+  // 하위 페이지는 상위 페이지 아래에 들여 써서 보여 준다
+  const has = new Set(data.pages.map((p) => p.id));
+  const item = (p, depth = 0) => `<button class="d-item ${p.id === pageId ? 'on' : ''}" data-id="${esc(p.id)}" style="padding-left:${10 + depth * 18}px"><span>${esc(p.icon)}</span><span class="d-sp">${esc(p.title)}</span></button>`
+    + data.pages.filter((k) => k.parent === p.id).map((k) => item(k, depth + 1)).join('');
+  const top = (p) => !p.parent || !has.has(p.parent);
   $('drawerIn').innerHTML = `
-    <div class="d-label">상담 및 업무일정</div>${data.pages.filter((p) => GROUP[p.type] === 'cal').map(item).join('')}
-    <div class="d-label">페이지</div>${data.pages.filter((p) => GROUP[p.type] === 'page').map(item).join('')}
+    <div class="d-label">상담 및 업무일정</div>${data.pages.filter((p) => GROUP[p.type] === 'cal').map((p) => item(p)).join('')}
+    <div class="d-label">페이지</div>${data.pages.filter((p) => GROUP[p.type] === 'page' && top(p)).map((p) => item(p)).join('')}
     <div class="d-sp"></div>
     <div class="d-when">마지막 동기화<br><b>${esc(fmtAt(data.at))}</b></div>
     <button class="d-item" id="dNew">📥 새 동기화 파일 고르기</button>
@@ -311,6 +316,14 @@ function drawer() {
     await kvDel('file'); await kvDel('key'); localStorage.removeItem('jl-page'); showLock();
   };
 }
+// 하위 페이지 링크 누르기
+$('view').addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-page]');
+  if (!a) return;
+  e.preventDefault();
+  if (!data.pages.some((p) => p.id === a.dataset.page)) { alert('동기화되지 않았거나 삭제된 페이지예요.'); return; }
+  pageId = a.dataset.page; localStorage.setItem('jl-page', pageId); render(); scrollTo(0, 0);
+});
 $('menuBtn').onclick = () => { drawer(); $('drawer').hidden = false; };
 $('drawer').onclick = (e) => { if (e.target.id === 'drawer') $('drawer').hidden = true; };
 
@@ -348,8 +361,12 @@ function clean(html) {
       for (const a of [...c.attributes]) {
         const n = a.name.toLowerCase();
         if (n === 'href' && c.tagName === 'A' && /^(https?:|mailto:)/i.test(a.value)) continue;
+        // 📄 하위 페이지 링크 → 폰에서도 눌러서 그 페이지로
+        const pm = n === 'href' && c.tagName === 'A' && /^jinrolog:\/\/page\/([a-z0-9]+)$/i.exec(a.value);
+        if (pm) { c.setAttribute('href', '#'); c.setAttribute('data-page', pm[1]); c.className = 'page-link'; continue; }
         if ((n === 'colspan' || n === 'rowspan') && /^\d+$/.test(a.value)) continue;
-        if (n === 'class' && a.value === 'sync-img') continue;
+        if (n === 'class' && (a.value === 'sync-img' || a.value === 'page-link')) continue;
+        if (n === 'data-page' && c.tagName === 'A') continue;
         if (n === 'open' && c.tagName === 'DETAILS') continue;
         if (n === 'style') {
           const keep = a.value.split(';').map((x) => x.trim()).filter((x) => /^(color|background-color|text-align)\s*:\s*[#a-z0-9(),.\s%-]+$/i.test(x));

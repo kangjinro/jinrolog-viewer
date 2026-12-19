@@ -27,5 +27,24 @@
     }
   ],
   "id": "./",
-  "description": "진로로그 동기화 파일을 폰에서 보기 전용으로 여는 화면"
+  "description": "진로로그 동기화 파일을 폰에서 보기 전용으로 여는 화면",
+  "share_target": {
+    "action": "./share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "file",
+          "accept": [
+            "*/*",
+            ".jlog",
+            "application/octet-stream",
+            "application/json",
+            "text/plain"
+          ]
+        }
+      ]
+    }
+  }
 }

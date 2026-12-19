@@ -467,7 +467,9 @@ function card(p, e, st) {
 // ---------- 메모 ----------
 function viewMemo(p, v) {
   const st = ui[p.id] || (ui[p.id] = { filter: '전체', q: '', open: {} });
-  const rows = p.rows.slice().sort((a, b) => (b.수정일시 || '').localeCompare(a.수정일시 || ''));
+  const noOrd = (m) => m.순서 === '' || m.순서 == null;
+  // PC에서 끌어서 정한 순서대로 (번호 없는 메모는 맨 앞, 최근 수정 순)
+  const rows = p.rows.slice().sort((a, b) => (noOrd(a) || noOrd(b)) ? (noOrd(a) && noOrd(b) ? (b.수정일시 || '').localeCompare(a.수정일시 || '') : noOrd(a) ? -1 : 1) : Number(a.순서) - Number(b.순서));
   const cnt = (c) => (c === '전체' ? rows.length : rows.filter((m) => m.분류 === c).length);
   const draw = () => {
     const q = st.q.trim().toLowerCase();

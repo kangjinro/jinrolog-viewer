@@ -1,7 +1,7 @@
 // 진로로그 보기 - 화면 파일만 저장해 두었다가 인터넷이 없어도 열리게 함.
 // 안드로이드 '공유 → 진로로그'로 받은 동기화 파일(.jlog)은 암호화된 그대로 이 폰의 IndexedDB에만 넣는다.
 // 어디로도 보내지 않는다.
-const CACHE = 'jinrolog-viewer-v4';
+const CACHE = 'jinrolog-viewer-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.png', './icon-192.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

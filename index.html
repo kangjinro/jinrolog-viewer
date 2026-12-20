@@ -121,6 +121,9 @@ main { padding: 12px 12px 40px; max-width: 760px; margin: 0 auto; }
 .prose table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; margin: 8px 0; }
 .prose td, .prose th { border: 1px solid #cfccc4; padding: 4px 8px; vertical-align: top; }
 .prose td p, .prose th p { margin: 0; }
+.prose ul.tasks { list-style: none; padding-left: 2px; }
+.prose li.task { display: flex; gap: 7px; } .prose li.task > span:first-child { flex: none; color: var(--green); } .prose li.task > div { flex: 1; } .prose li.task p { margin: 0; }
+.prose li.task.done > div { text-decoration: line-through; opacity: .5; }
 .prose details { margin: 4px 0; }
 .prose summary { font-weight: 700; cursor: pointer; padding: 2px 0; }
 .prose details > div { padding-left: 18px; }
@@ -408,6 +411,16 @@ function clean(html) {
     d.appendChild(b);
     t.replaceWith(d);
   });
+  // 할 일 체크박스 → ☑ / ☐ 글자로
+  root.querySelectorAll('li[data-type="taskItem"]').forEach((li) => {
+    const done = li.getAttribute('data-checked') === 'true';
+    const lab = li.querySelector(':scope > label');
+    const mark = doc.createElement('span');
+    mark.textContent = done ? '☑' : '☐';
+    if (lab) lab.replaceWith(mark); else li.prepend(mark);
+    li.setAttribute('class', done ? 'task done' : 'task');
+  });
+  root.querySelectorAll('ul[data-type="taskList"]').forEach((ul) => ul.setAttribute('class', 'tasks'));
   root.querySelectorAll('script,style,iframe,object,embed,template,noscript,svg,math,link,meta,form,input,textarea,select,button').forEach((x) => x.remove());
   const walk = (el) => {
     for (const c of [...el.children]) {
@@ -419,7 +432,7 @@ function clean(html) {
         const pm = n === 'href' && c.tagName === 'A' && /^jinrolog:\/\/page\/([a-z0-9]+)$/i.exec(a.value);
         if (pm) { c.setAttribute('href', '#'); c.setAttribute('data-page', pm[1]); c.className = 'page-link'; continue; }
         if ((n === 'colspan' || n === 'rowspan') && /^\d+$/.test(a.value)) continue;
-        if (n === 'class' && (a.value === 'sync-img' || a.value === 'page-link')) continue;
+        if (n === 'class' && ['sync-img', 'page-link', 'task', 'task done', 'tasks'].includes(a.value)) continue;
         if (n === 'data-page' && c.tagName === 'A') continue;
         if (n === 'open' && c.tagName === 'DETAILS') continue;
         if (n === 'style') {
